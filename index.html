@@ -69,7 +69,7 @@ function startSync(){ready={c:false,d:false};
  unsubs.push(db.collection('days').onSnapshot(function(q){S.br.forEach(function(b){b.d={}});q.forEach(function(d){var x=d.data();if(S.br[x.b])S.br[x.b].d[x.date]={a:x.a,pr:x.pr,co:x.co,x:x.x||[]}});ready.d=true;after(q)},onErr))}
 function init(){if(typeof firebase==='undefined'){fbFail=true;render();return}try{
  firebase.initializeApp(FBCFG);db=firebase.firestore();auth=firebase.auth();try{db.enablePersistence().catch(function(){})}catch(e){}
- auth.onAuthStateChanged(function(u){user=u;unlocked=false;picked=false;unsubs.forEach(function(f){f()});unsubs=[];loaded=false;loadErr='';if(u)startSync();render()})}catch(e){fbFail=true;loadErr='init: '+(e&&e.message||e);render()}}
+ auth.onAuthStateChanged(function(u){user=u;unlocked=false;picked=false;unsubs.forEach(function(f){f()});unsubs=[];loaded=false;loadErr='';CST={p:[],m:[]};cprod=null;if(u){startSync();costSync()}render()})}catch(e){fbFail=true;loadErr='init: '+(e&&e.message||e);render()}}
 function vLogin(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt=""><h2 style="text-align:center">تسجيل الدخول</h2><label>الإيميل</label><input id="em1" type="email" autocomplete="username" dir="ltr"><label>كلمة المرور</label><input id="pw1" type="password" autocomplete="current-password" dir="ltr" onkeydown="if(event.keyCode==13)doLogin()"><div id="le" class="hint neg"></div><button class="btn" onclick="doLogin()">دخول</button></div>'}
 function doLogin(){if(!auth){location.reload();return}var e=document.getElementById('em1').value.trim(),p=document.getElementById('pw1').value,m=document.getElementById('le');
  if(!e||!p){m.className='hint neg';m.textContent='اكتب الإيميل وكلمة المرور';return}
@@ -130,11 +130,60 @@ function nav(){var t=[['today','📝 اليوم'],['rep','📊 التقرير'],
 function go(t){tab=t;render()}
 function pick(i){sel=i;render()}
 var picked=false,BC=['#c2410c','#0f766e'];
-function vPick(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt=""><h2 style="text-align:center">اختر الفرع</h2>'+S.br.map(function(b,i){return'<button class="btn" style="background:'+BC[i]+';font-size:20px;padding:20px" onclick="pickBr('+i+')">'+esc(b.n)+'</button>'}).join('')+'</div>'}
+function vPick(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt=""><h2 style="text-align:center">اختر الفرع</h2>'+S.br.map(function(b,i){return'<button class="btn" style="background:'+BC[i]+';font-size:20px;padding:20px" onclick="pickBr('+i+')">'+esc(b.n)+'</button>'}).join('')+'<button class="btn" style="background:#7a4a24;font-size:20px;padding:20px" onclick="openCost()">💰 تكلفة المنتجات</button></div>'}
 function pickBr(i){sel=i;picked=true;tab='today';render()}
 function sw(){if(tab==='today')return'';var h='<div class="row noprint" style="margin-bottom:10px">';S.br.forEach(function(b,i){h+='<button class="chip'+(sel===i?' on':'')+'" onclick="pick('+i+')">'+esc(b.n)+'</button>'});
  if(tab==='rep')h+='<button class="chip'+(sel==='all'?' on':'')+'" onclick="pick(\'all\')">الكل</button>';return h+'</div>'}
-function render(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='today'&&!picked){vPick();return}nav();
+var ADMIN='abed16366@gmail.com',CST={p:[],m:[]},cprod=null,cArm=null;
+function isAdm(){return !!(user&&user.email&&user.email.toLowerCase()===ADMIN)}
+function cTot(it){return n(it.q)*n(it.u)}
+function cDiv(p,it){return it.d==='dg'?n(p.dg):it.d==='tr'?n(p.tr):it.d==='bk'?n(p.bk):n(it.d)}
+function cKg(p){if(!p.it)return n(p.c);return p.it.reduce(function(s,it){var d=cDiv(p,it);return s+(d>0?cTot(it)/d:0)},0)}
+function cF(v){return (Math.round(v*100)/100).toLocaleString('en-US')}
+function cRer(){if(tab!=='cost')return;var a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return;render()}
+function costSync(){
+ if(isAdm())unsubs.push(db.collection('costPriv').doc('main').onSnapshot(function(s){CST.p=s.exists?(s.data().p||[]):[];cRer()},function(){}));
+ unsubs.push(db.collection('costPub').doc('main').onSnapshot(function(s){var d=s.exists?s.data():{};CST.m=d.m||[];if(!isAdm())CST.p=d.p||[];cRer()},function(){}))}
+function cSave(){if(!isAdm())return;
+ db.collection('costPriv').doc('main').set({p:CST.p,by:user.email,at:firebase.firestore.FieldValue.serverTimestamp()});
+ db.collection('costPub').doc('main').set({p:CST.p.map(function(p){return{id:p.id,n:p.n,c:Math.round(cKg(p)*100)/100,s:n(p.s)}}),m:CST.m,at:firebase.firestore.FieldValue.serverTimestamp()})}
+function cUp(){cSave();render()}
+function cP(){return CST.p.find(function(x){return x.id===cprod})}
+function openCost(){picked=true;tab='cost';cprod=null;render()}
+function cBack(){if(cprod){cprod=null;render();return}tab='today';picked=false;render()}
+function vCost(){
+ if(cprod&&isAdm()&&cP())return vCostProd();
+ var adm=isAdm(),h='<button class="chip" style="margin-bottom:10px" onclick="cBack()">→ رجوع</button><h2 style="margin:4px 0 10px">تكلفة المنتجات</h2>';
+ h+=CST.p.length?CST.p.map(function(p){var c=cKg(p),pr=n(p.s)-c;return'<div class="card" '+(adm?'style="cursor:pointer" onclick="cprod='+p.id+';render()"':'')+'><div class="line"><b style="font-size:18px">'+esc(p.n)+'</b>'+(adm?'<span style="color:var(--mut)">تعديل ←</span>':'')+'</div><div class="line"><span>تكلفة الكيلو</span><b>'+cF(c)+' ₪</b></div><div class="line"><span>سعر البيع</span><b>'+cF(n(p.s))+' ₪</b></div><div class="line tot"><span>الربح بالكيلو</span><span class="'+cl(pr)+'">'+cF(pr)+' ₪</span></div></div>'}).join(''):'<div class="card" style="text-align:center;color:var(--mut)">لا توجد منتجات بعد</div>';
+ if(adm)h+='<button class="btn" onclick="cAddP()">＋ إضافة منتج</button>';
+ h+='<h3 style="margin:22px 0 10px">عروض المشكل</h3>';
+ h+=CST.m.map(function(m,mi){var sel2=CST.p.filter(function(p){return m.ids.indexOf(p.id)>-1}),c=sel2.length?sel2.reduce(function(s,p){return s+cKg(p)},0)/sel2.length:0,pr=n(m.s)-c;
+  var x='<div class="card">';
+  if(adm){x+='<div class="row"><input value="'+esc(m.n)+'" onchange="CST.m['+mi+'].n=this.value;cUp()"><button class="sm" style="flex:0 0 auto" onclick="CST.m.splice('+mi+',1);cUp()">حذف</button></div><label>اختار المنتجات:</label><div class="days">'+CST.p.map(function(p){return'<button class="chip'+(m.ids.indexOf(p.id)>-1?' on':'')+'" onclick="cTogM('+mi+','+p.id+')">'+esc(p.n)+'</button>'}).join('')+'</div>'}
+  else x+='<b style="font-size:18px">'+esc(m.n)+'</b><div class="hint">'+sel2.map(function(p){return esc(p.n)}).join(' + ')+'</div>';
+  x+='<div class="hint">'+(sel2.length?'('+sel2.map(function(p){return cF(cKg(p))}).join(' + ')+') ÷ '+sel2.length:'اختار منتجين أو أكثر')+'</div>';
+  if(adm)x+='<label>سعر بيع كيلو المشكل (₪)</label><input type="number" inputmode="decimal" value="'+esc(m.s)+'" onchange="CST.m['+mi+'].s=this.value;cUp()">';
+  else x+='<div class="line"><span>سعر البيع</span><b>'+cF(n(m.s))+' ₪</b></div>';
+  return x+'<div class="line"><span>تكلفة كيلو المشكل</span><b>'+cF(c)+' ₪</b></div><div class="line tot"><span>الربح بالكيلو</span><span class="'+cl(pr)+'">'+cF(pr)+' ₪</span></div></div>'}).join('');
+ if(adm)h+='<button class="btn" style="background:var(--card);color:var(--pri);border:1px solid var(--pri)" onclick="CST.m.push({n:\'مشكل\',ids:[],s:0});cUp()">＋ عرض مشكل جديد</button>'+
+  '<div class="card" style="margin-top:22px"><b>نقل البيانات من الحاسبة القديمة</b><div class="hint">بالحاسبة القديمة اضغط "نسخ البيانات للنقل"، والصقها هون.</div><textarea id="cimp" style="width:100%;height:70px;margin-top:8px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)"></textarea><button class="btn" onclick="cImport()">استيراد</button></div>';
+ return h}
+function vCostProd(){var p=cP(),c=cKg(p),pr=n(p.s)-c,P='cP()';
+ var h='<button class="chip" style="margin-bottom:10px" onclick="cBack()">→ رجوع للمنتجات</button>';
+ h+='<div class="row" style="margin-bottom:12px"><div class="card" style="margin:0"><div class="hint">تكلفة الكيلو</div><div class="tot">'+cF(c)+' ₪</div></div><div class="card" style="margin:0"><div class="hint">الربح بالكيلو</div><div class="tot '+cl(pr)+'">'+cF(pr)+' ₪</div></div></div>';
+ h+='<div class="card"><b>معلومات المنتج</b><label>اسم المنتج</label><input value="'+esc(p.n)+'" onchange="'+P+'.n=this.value;cUp()"><div class="row"><div><label>وزن العجنة</label><input type="number" inputmode="decimal" value="'+esc(p.dg)+'" onchange="'+P+'.dg=this.value;cUp()"></div><div><label>وزن الصينية</label><input type="number" inputmode="decimal" value="'+esc(p.tr)+'" onchange="'+P+'.tr=this.value;cUp()"></div><div><label>وزن الخبزة</label><input type="number" inputmode="decimal" value="'+esc(p.bk)+'" onchange="'+P+'.bk=this.value;cUp()"></div></div><label>سعر بيع الكيلو (₪)</label><input type="number" inputmode="decimal" value="'+esc(p.s)+'" onchange="'+P+'.s=this.value;cUp()"></div>';
+ h+='<div class="card"><b>المواد والمصاريف</b>'+(p.it.length?p.it.map(function(it,i){var d=cDiv(p,it),cu=!(it.d==='dg'||it.d==='tr'||it.d==='bk'),I=P+'.it['+i+']';
+  function ch(k,t){return'<button class="chip'+(it.d===k?' on':'')+'" onclick="'+I+'.d=\''+k+'\';cUp()">'+t+'</button>'}
+  return'<div style="border-bottom:1px dashed var(--bd);padding:10px 0"><div class="row"><input value="'+esc(it.n)+'" placeholder="اسم المادة" onchange="'+I+'.n=this.value;cUp()"><button class="sm" style="flex:0 0 auto" onclick="'+P+'.it.splice('+i+',1);cUp()">حذف</button></div><div class="row"><div><label>الكمية (كيلو)</label><input type="number" inputmode="decimal" value="'+esc(it.q)+'" onchange="'+I+'.q=this.value;cUp()"></div><div><label>سعر الكيلو (₪)</label><input type="number" inputmode="decimal" value="'+esc(it.u)+'" onchange="'+I+'.u=this.value;cUp()"></div></div><div class="hint">المجموع: '+cF(n(it.q))+' × '+cF(n(it.u))+' = <b>'+cF(cTot(it))+' ₪</b></div><label>تنقسم على:</label><div class="days">'+ch('dg','عجنة '+cF(n(p.dg)))+ch('tr','صينية '+cF(n(p.tr)))+ch('bk','خبزة '+cF(n(p.bk)))+'<input type="number" inputmode="decimal" placeholder="رقم آخر" style="width:100px;'+(cu?'border-color:var(--pri)':'')+'" value="'+(cu?esc(it.d):'')+'" onchange="if(this.value){'+I+'.d=this.value;cUp()}"></div><div class="hint">'+cF(cTot(it))+' ÷ '+cF(d)+' = <b>'+cF(d>0?cTot(it)/d:0)+' ₪ للكيلو</b></div></div>'}).join(''):'<div class="hint">ما في مواد بعد</div>')+'<button class="btn" onclick="'+P+'.it.push({n:\'\',q:\'\',u:\'\',d:\'dg\'});cUp()">＋ إضافة مادة</button></div>';
+ return h+'<button class="btn" style="background:var(--bad)" onclick="cDelP(this)">حذف المنتج</button>'}
+function cAddP(){var id=Date.now();CST.p.push({id:id,n:'منتج جديد',dg:100,tr:9,bk:200,s:0,it:[]});cprod=id;cUp()}
+function cDelP(b){if(cArm!==cprod){cArm=cprod;b.textContent='اضغط مرة ثانية للتأكيد';setTimeout(function(){cArm=null},3000);return}
+ var id=cprod;CST.p=CST.p.filter(function(x){return x.id!==id});CST.m.forEach(function(m){m.ids=m.ids.filter(function(x){return x!==id})});cprod=null;cUp()}
+function cTogM(mi,id){var m=CST.m[mi],k=m.ids.indexOf(id);if(k>-1)m.ids.splice(k,1);else m.ids.push(id);cUp()}
+function cImport(){try{var o=JSON.parse(document.getElementById('cimp').value),dm={dough:'dg',tray:'tr',bake:'bk'};
+ (o.products||[]).forEach(function(p){CST.p.push({id:p.id,n:p.name,dg:p.dough,tr:p.tray,bk:p.bake,s:p.sell,it:(p.items||[]).map(function(it){return{n:it.name,q:it.qty,u:it.unit!==undefined?it.unit:(n(it.qty)?n(it.price)/n(it.qty):n(it.price)),d:dm[it.div]||it.div}})})});
+ (o.mixes||[]).forEach(function(m){CST.m.push({n:m.name,ids:m.ids,s:m.sell})});cUp();ok('✅ تم استيراد المنتجات')}catch(e){toast('البيانات غير صحيحة')}}
+function render(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='cost'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vCost();return}if(tab==='today'&&!picked){vPick();return}nav();
  document.getElementById('app').innerHTML=sw()+(tab==='today'?vToday():tab==='rep'?vRep():vSet())}
 
 function vToday(){var b=cb(),o=b.d[date]||{a:0,pr:[0],co:[0],x:[]},c=dayCalc(o),fd=dfx(b,date),w=isW(b,date);
