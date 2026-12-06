@@ -69,7 +69,7 @@ function startSync(){ready={c:false,d:false};
  unsubs.push(db.collection('days').onSnapshot(function(q){S.br.forEach(function(b){b.d={}});q.forEach(function(d){var x=d.data();if(S.br[x.b])S.br[x.b].d[x.date]={a:x.a,pr:x.pr,co:x.co,x:x.x||[]}});ready.d=true;after(q)},onErr))}
 function init(){if(typeof firebase==='undefined'){fbFail=true;render();return}try{
  firebase.initializeApp(FBCFG);db=firebase.firestore();auth=firebase.auth();try{db.enablePersistence().catch(function(){})}catch(e){}
- auth.onAuthStateChanged(function(u){user=u;unlocked=false;picked=false;unsubs.forEach(function(f){f()});unsubs=[];loaded=false;loadErr='';CST={p:[],m:[]};cprod=null;cmix=null;if(u){startSync();costSync()}render()})}catch(e){fbFail=true;loadErr='init: '+(e&&e.message||e);render()}}
+ auth.onAuthStateChanged(function(u){user=u;unlocked=false;picked=false;unsubs.forEach(function(f){f()});unsubs=[];loaded=false;loadErr='';CST={p:[],m:[]};cprod=null;cmix=null;BOX={};boxEdit=false;if(u){startSync();costSync();boxSync()}render()})}catch(e){fbFail=true;loadErr='init: '+(e&&e.message||e);render()}}
 function vLogin(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt=""><h2 style="text-align:center">تسجيل الدخول</h2><label>الإيميل</label><input id="em1" type="email" autocomplete="username" dir="ltr"><label>كلمة المرور</label><input id="pw1" type="password" autocomplete="current-password" dir="ltr" onkeydown="if(event.keyCode==13)doLogin()"><div id="le" class="hint neg"></div><button class="btn" onclick="doLogin()">دخول</button></div>'}
 function doLogin(){if(!auth){location.reload();return}var e=document.getElementById('em1').value.trim(),p=document.getElementById('pw1').value,m=document.getElementById('le');
  if(!e||!p){m.className='hint neg';m.textContent='اكتب الإيميل وكلمة المرور';return}
@@ -130,7 +130,7 @@ function nav(){var t=[['today','📝 اليوم'],['rep','📊 التقرير'],
 function go(t){tab=t;render()}
 function pick(i){sel=i;render()}
 var picked=false,BC=['#c2410c','#0f766e'];
-function vPick(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt=""><h2 style="text-align:center">اختر الفرع</h2>'+S.br.map(function(b,i){return'<button class="btn" style="background:'+BC[i]+';font-size:20px;padding:20px" onclick="pickBr('+i+')">'+esc(b.n)+'</button>'}).join('')+'<button class="btn" style="background:#7a4a24;font-size:20px;padding:20px" onclick="openCost()">💰 تكلفة المنتجات</button></div>'}
+function vPick(){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div class="card lock"><img class="lg" src="'+LOGO+'" alt="">'+(bxDue()?'<div style="background:#fef3c7;border:1px solid #d97706;border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px;margin:10px 0;color:#78350f"><span style="font-size:22px">🔔</span><div style="flex:1"><b>اليوم خميس</b><div style="font-size:13px">حدّث رصيدك بالصندوق</div></div><button class="chip" style="background:#1e40af;color:#fff;border:0;flex:0 0 auto" onclick="openBox(1)">تحديث</button></div>':'')+S.br.map(function(b,i){return'<button class="btn" style="background:'+BC[i]+';font-size:20px;padding:20px" onclick="pickBr('+i+')">'+esc(b.n)+'</button>'}).join('')+'<button class="btn" style="background:#7a4a24;font-size:20px;padding:20px" onclick="openCost()">💰 تكلفة المنتجات</button><button class="btn" style="background:#1e40af;font-size:20px;padding:20px" onclick="openBox()">🏦 الصندوق</button></div>'}
 function pickBr(i){sel=i;picked=true;tab='today';render()}
 function sw(){if(tab==='today')return'';var h='<div class="row noprint" style="margin-bottom:10px">';S.br.forEach(function(b,i){h+='<button class="chip'+(sel===i?' on':'')+'" onclick="pick('+i+')">'+esc(b.n)+'</button>'});
  if(tab==='rep')h+='<button class="chip'+(sel==='all'?' on':'')+'" onclick="pick(\'all\')">الكل</button>';return h+'</div>'}
@@ -181,7 +181,34 @@ function vCostMix(){var mi=cmix,m=CST.m[mi],a=CST.p.filter(function(p){return m.
  '<div class="card"><label>اسم المشكل</label><input value="'+esc(m.n)+'" onchange="'+M+'.n=this.value;cUp()"><label>اختار المنتجات:</label><div class="days">'+CST.p.map(function(p){return'<button class="chip'+(m.ids.indexOf(p.id)>-1?' on':'')+'" onclick="cTogM('+mi+','+p.id+')">'+esc(p.n)+'</button>'}).join('')+'</div><div class="hint">'+(a.length?'('+a.map(function(p){return cF(cKg(p))}).join(' + ')+') ÷ '+a.length+' = '+cF(c)+' ₪':'اختار منتجين أو أكثر')+'</div><label>سعر بيع الكيلو (₪)</label><input type="number" inputmode="decimal" value="'+esc(m.s)+'" onchange="'+M+'.s=this.value;cUp()"></div>'+
  '<button class="btn" style="background:var(--bad)" onclick="cDelM(this)">حذف المشكل</button>'}
 function cDelM(b){var key='m'+cmix;if(cArm!==key){cArm=key;b.textContent='اضغط مرة ثانية للتأكيد';setTimeout(function(){cArm=null},3000);return}CST.m.splice(cmix,1);cmix=null;cUp()}
-function render(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='cost'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vCost();return}if(tab==='today'&&!picked){vPick();return}nav();
+var BOX={},boxEdit=false,boxHide=false,boxNm=false;
+function boxSync(){unsubs.push(db.collection('box').onSnapshot(function(q){BOX={};q.forEach(function(d){BOX[d.id]=d.data()});if(tab==='box'||(tab==='today'&&!picked)){var a=document.activeElement;if(a&&a.tagName==='INPUT')return;render()}},function(){}))}
+function bxMs(x){return x&&x.at&&x.at.toDate?x.at.toDate().getTime():0}
+function bxMine(){return user?BOX[user.uid]:null}
+function bxDue(){var d=new Date();if(d.getDay()!==4)return false;var m=bxMine(),t=bxMs(m);return !t||new Date(t).toDateString()!==d.toDateString()}
+function bxWhen(t){if(!t)return'لم يُحدَّث بعد';var d=new Date(t),now=new Date(),h=d.getHours(),mi=String(d.getMinutes()).padStart(2,'0'),tm=((h%12)||12)+':'+mi+(h<12?' ص':' م'),y=new Date(now);y.setDate(now.getDate()-1);
+ if(d.toDateString()===now.toDateString())return'اليوم '+tm;if(d.toDateString()===y.toDateString())return'أمس '+tm;return DN[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)+' '+tm}
+function bxOld(t){return !t||Date.now()-t>7*864e5}
+function bxF(v){return boxHide?'****':cF(n(v))+' ₪'}
+function openBox(edit){picked=true;tab='box';boxEdit=!!edit;boxNm=false;render()}
+function boxBack(){if(boxEdit){boxEdit=false;render();return}tab='today';picked=false;render()}
+function vBox(){if(boxEdit)return vBoxEdit();
+ var ids=Object.keys(BOX).sort(function(a,b){return(a===user.uid?-1:b===user.uid?1:0)}),tot=ids.reduce(function(s,k){return s+n(BOX[k].v)},0);
+ var h='<div class="row" style="margin-bottom:10px"><button class="chip" style="flex:0 0 auto" onclick="boxBack()">→ رجوع</button><span></span><button class="chip" style="flex:0 0 auto" onclick="boxHide=!boxHide;render()">'+(boxHide?'👁 إظهار':'👁 إخفاء')+'</button></div>';
+ h+='<div class="card"><div style="text-align:center;padding:6px 0 12px"><div class="hint">إجمالي الصندوق</div><div style="font-size:32px;font-weight:700">'+bxF(tot)+'</div></div>';
+ h+=ids.map(function(k){var x=BOX[k],t=bxMs(x),me=k===user.uid;return'<div class="line" style="align-items:center"><div><b>'+esc(x.n||'شريك')+'</b><div class="hint" style="margin:0;'+(bxOld(t)?'color:#d97706;font-weight:600':'')+'">'+bxWhen(t)+'</div></div><div style="display:flex;gap:8px;align-items:center"><b>'+bxF(x.v)+'</b>'+(me?'<button class="chip" style="padding:4px 10px" onclick="openBox(1)">تعديل</button>':'')+'</div></div>'}).join('');
+ if(!bxMine())h+='<button class="btn" onclick="openBox(1)">＋ أضف رصيدي</button>';
+ return h+'</div>'}
+function vBoxEdit(){var m=bxMine(),first=!m||!m.n,showN=first||boxNm;
+ return'<button class="chip" style="margin-bottom:10px" onclick="boxBack()">→ رجوع</button><div class="card"><h2 style="margin:0">تحديث رصيدي</h2>'+(m&&!first?'<div class="hint">'+esc(m.n)+' · آخر تحديث '+bxWhen(bxMs(m))+'</div>':'')+
+ (showN?'<label>اسمي</label><input id="bxn" value="'+esc(m&&m.n||'')+'" placeholder="اكتب اسمك">':'')+
+ '<label>رصيد حسابي (₪)</label><input id="bxv" type="number" inputmode="decimal" value="'+(m?esc(m.v):'')+'" placeholder="0" style="font-size:20px"><div id="bxe" class="hint" style="color:var(--bad)"></div><button class="btn" style="background:#1e40af" onclick="boxSave()">حفظ</button>'+
+ (!showN?'<div style="text-align:center;margin-top:12px"><a href="#" style="color:var(--pri)" onclick="boxNm=true;render();return false">تغيير الاسم</a></div>':'')+'</div>'}
+function boxSave(){var ni=document.getElementById('bxn'),vi=document.getElementById('bxv'),e=document.getElementById('bxe'),m=bxMine()||{},nm=ni?ni.value.trim():m.n,v=vi.value.trim();
+ if(!nm){e.textContent='اكتب اسمك';return}if(v===''||!isFinite(parseFloat(v))){e.textContent='اكتب الرصيد';return}
+ db.collection('box').doc(user.uid).set({n:nm,v:n(v),at:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){ok('✅ تم تحديث رصيدك')}).catch(function(){toast('تعذّر الحفظ، تأكد من قواعد Firebase')});
+ boxEdit=false;boxNm=false;render()}
+function render(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='box'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vBox();return}if(tab==='cost'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vCost();return}if(tab==='today'&&!picked){vPick();return}nav();
  document.getElementById('app').innerHTML=sw()+(tab==='today'?vToday():tab==='rep'?vRep():vSet())}
 
 function vToday(){var b=cb(),o=b.d[date]||{a:0,pr:[0],co:[0],x:[]},c=dayCalc(o),fd=dfx(b,date),w=isW(b,date);
