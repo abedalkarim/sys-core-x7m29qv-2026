@@ -24,3 +24,5 @@ self.addEventListener('fetch',function(e){
  if(u.origin===self.location.origin){e.respondWith(netFirst(r));return}
  if(CDN.indexOf(r.url)>-1){e.respondWith(caches.match(r.url).then(function(h){return h||fetch(r)}))}
 });
+
+
