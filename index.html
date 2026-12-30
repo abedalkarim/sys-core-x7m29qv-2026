@@ -113,8 +113,8 @@ function dn(dt){var p=dt.split('-');return DN[new Date(+p[0],+p[1]-1,+p[2]).getD
 function fxm(b,ym){var f=b.f;return n(f.rent)+n(f.work)}
 function dfx(b,dt){var ym=dt.slice(0,7),c=wdc(b,ym);return isW(b,dt)&&c?fxm(b,ym)/c:0}
 function mon(b,ym){var t={rev:0,cost:0,x:0,kg:0,rows:''};
- Object.keys(b.d).sort().forEach(function(k){if(k.slice(0,7)!==ym)return;var c=dayCalc(b.d[k]);t.rev+=c.rev;t.cost+=c.cost;t.x+=c.x;t.kg+=c.kg;var nt=c.gp-c.x-dfx(b,k);
-  t.rows+='<tr><td>'+k.slice(8)+'</td><td>'+fm(c.rev)+'</td><td class="'+cl(c.gp)+'">'+fm(c.gp)+'</td><td class="'+cl(nt)+'">'+fm(nt)+'</td></tr>'});
+ Object.keys(b.d).sort().forEach(function(k){if(k.slice(0,7)!==ym)return;var c=dayCalc(b.d[k]);t.rev+=c.rev;t.cost+=c.cost;t.x+=c.x;t.kg+=c.kg;var nt=c.gp-dfx(b,k);
+  if(c.rev)t.rows+='<tr><td>'+k.slice(8)+'</td><td>'+fm(c.rev)+'</td><td class="'+cl(c.gp)+'">'+fm(c.gp)+'</td><td class="'+cl(nt)+'">'+fm(nt)+'</td></tr>'});
  t.gp=t.rev-t.cost;t.fx=fxm(b,ym);t.net=t.gp-t.fx-t.x;return t}
 async function exportRep(){var em=document.getElementById('em'),d=null;try{d=await claude.use('downloads')}catch(e){}
  var sv=d?function(n,h){return d.save({filename:n,data:h})}:function(n,h){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));a.download=n;document.body.appendChild(a);a.click();a.remove();return Promise.resolve()};
@@ -138,7 +138,7 @@ function forgotPin(){try{localStorage.removeItem(pinKey());localStorage.removeIt
 async function setPin2(){var v=document.getElementById('np').value.trim(),m=document.getElementById('pm');if(!/^\d{4}$/.test(v)){m.textContent='الرقم يجب أن يكون 4 أرقام';return}try{localStorage.setItem(pinKey(),await ph(v))}catch(e){m.textContent='تعذّر الحفظ على هذا الهاتف';return}unlocked=true;render()}
 function rmPin2(){try{localStorage.removeItem(pinKey())}catch(e){}render()}
 document.addEventListener('visibilitychange',function(){if(document.hidden){hiddenAt=Date.now()}else if(user&&hiddenAt&&Date.now()-hiddenAt>60000){if(pinOn())unlocked=false;picked=false;render()}});
-function nav(){var t=[['today','📝 اليوم'],['rep','📊 التقرير'],['set','⚙️ الإعدادات']];
+function nav(){var t=[['today','📝 اليوم'],['exp','🧾 المصاريف'],['rep','📊 التقرير'],['set','⚙️ الإعدادات']];
  document.getElementById('nav').innerHTML=t.map(function(a){return'<button class="'+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')">'+a[1]+'</button>'}).join('')}
 function go(t){tab=t;render()}
 function pick(i){sel=i;render()}
@@ -303,7 +303,7 @@ set(){const all=[...S.items].sort((a,b)=>a.type.localeCompare(b.type)||a.name.lo
 <p class="s">البيانات محفوظة في Firebase، وتعديلها لحسابك فقط.</p></div>`}
 };
 
-function render(){if(!$('invb'))return;nav();$('invb').innerHTML=V[tab]();({home:bHome,buy:bBuy,prod:bProd,out:bOut,set:bSet})[tab]();bindTx();if($('cancelEd'))$('cancelEd').onclick=()=>go(tab)}
+function render(){if(!$('invb'))return;nav();$('invb').innerHTML=V[tab]();({home:bHome,buy:bBuy,prod:bProd,out:bOut,set:bSet})[tab]();bindTx();if($('cancelEd'))$('cancelEd').onclick=()=>go(tab);window.invDeep=tab!=='home';window.hsync()}
 function msg(id,t,ok){const m=$(id);if(!m)return;m.textContent=t;m.className='msg '+(ok?'okc':'err')}
 function saveTx(x,mid){const tx=S.tx.filter(t=>t.id!==x.id);tx.push(x);const e=commit(tx);if(e){msg(mid,'ما بنفع: '+e);return false}return true}
 function bindTx(){
@@ -368,7 +368,7 @@ $('reset').onclick=()=>{$('rconf').innerHTML='<p class="err">متأكد؟ رح �
 return{
  load(d){const ae=document.activeElement,editing=ae&&['INPUT','SELECT','TEXTAREA'].includes(ae.tagName)&&$('invb');
   if(d&&d.s){S=d.s}else if(!S){S=structuredClone(seed)}migrate();const r=replay(S.tx);S.items.forEach(i=>{const s=r.st[i.id];if(s){i.qty=Math.max(0,s.q);i.avg=s.a}});if(!editing)render()},
- mount(){const root=$('inv');root.innerHTML='<div class="invnav" id="invn"></div><div id="invb"></div>';
+ mount(){window.invHome=()=>go('home');const root=$('inv');root.innerHTML='<div class="invnav" id="invn"></div><div id="invb"></div>';
   $('invn').onclick=e=>{const b=e.target.closest('[data-t],[data-back]');if(!b)return;if(b.dataset.back){tab='home';EDIT=null;window.tab='today';window.picked=false;window.render();return}go(b.dataset.t)};
   if(!S){$('invb').innerHTML='<div class="card">جاري تحميل المخزون…</div>';return}render()}
 };
@@ -404,32 +404,47 @@ function boxSave(){var ni=document.getElementById('bxn'),vi=document.getElementB
  if(!nm){e.textContent='اكتب اسمك';return}if(v===''||!isFinite(parseFloat(v))){e.textContent='اكتب الرصيد';return}
  db.collection('box').doc(user.uid).set({n:nm,v:n(v),at:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){ok('✅ تم تحديث رصيدك')}).catch(function(){toast('تعذّر الحفظ، تأكد من قواعد Firebase')});
  boxEdit=false;boxNm=false;render()}
-function render(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='box'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vBox();return}if(tab==='cost'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vCost();return}if(tab==='inv'){if(!isAdm()){tab='today';picked=false;render();return}document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div id="inv"></div>';INV.mount();return}if(tab==='today'&&!picked){vPick();return}nav();
- document.getElementById('app').innerHTML=sw()+(tab==='today'?vToday():tab==='rep'?vRep():vSet())}
+function render(){draw();hsync()}
+function draw(){if(typeof firebase!=='undefined'&&auth&&user&&pinOn()&&!unlocked){vLock();return}if(typeof firebase==='undefined'||!auth||(user&&!loaded)||loadErr.indexOf('init')===0){vWait();return}if(!user){vLogin();return}if(sel==='all'&&tab!=='rep'){sel=0;if(tab==='today')picked=false}if(tab==='box'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vBox();return}if(tab==='cost'){document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML=vCost();return}if(tab==='inv'){if(!isAdm()){tab='today';picked=false;render();return}document.getElementById('nav').innerHTML='';document.getElementById('app').innerHTML='<div id="inv"></div>';INV.mount();return}if(tab==='today'&&!picked){vPick();return}nav();
+ document.getElementById('app').innerHTML=sw()+(tab==='today'?vToday():tab==='exp'?vExp():tab==='rep'?vRep():vSet())}
+
+var hd=(history.state&&history.state.d)||0,hBusy=false,hPop=false;
+function level(){var a=document.getElementById('app');if(!user||!loaded||(pinOn()&&!unlocked)||!a)return 0;
+ if(tab==='box')return boxEdit?2:1;if(tab==='cost')return cprod||cmix!==null?2:1;if(tab==='inv')return window.invDeep?2:1;
+ if(tab==='today')return picked?1:0;return 2}
+function hsync(){if(hBusy||hPop)return;var d=level();while(hd<d)history.pushState({d:++hd},'');if(hd>d){hBusy=true;var k=d-hd;hd=d;history.go(k)}}
+function goUp(){if(tab==='inv'&&window.invDeep){window.invHome();return}if(tab==='box'&&boxEdit){boxBack();return}if(tab==='cost'&&(cprod||cmix!==null)){cBack();return}
+ if(sel==='all')sel=0;if(tab==='rep'||tab==='set'||tab==='exp')tab='today';else{tab='today';picked=false}render()}
+window.addEventListener('popstate',function(e){hd=(e.state&&e.state.d)||0;if(hBusy){hBusy=false;hsync();return}hPop=true;for(var g=0;g<4&&level()>hd;g++)goUp();hPop=false;hsync()});
 
 function vToday(){var b=cb(),o=b.d[date]||{a:0,pr:[0],co:[0],x:[]},c=dayCalc(o),fd=dfx(b,date),w=isW(b,date);
  var h='<div class="noprint" style="background:'+BC[sel]+';color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>📍 '+esc(b.n)+'</span><button class="chip" style="padding:6px 12px" onclick="picked=false;render()">تغيير الفرع</button></div><div class="card"><label>التاريخ ('+dn(date)+')</label><input type="date" value="'+date+'" onchange="date=this.value||today();render()">'+(w?'':'<div class="hint">هذا اليوم عطلة في هذا الفرع، فلا تُحسب له حصة من المصاريف الثابتة.</div>')+'</div>';
  h+='<div class="card"><h2>المبيعات اليومية</h2><label>مبلغ المبيعات اليوم</label><input id="sa" type="number" inputmode="decimal" min="0" value="'+(n(o.a)||'')+'" placeholder="مثال: 1000" onkeydown="if(event.keyCode==13)saveSales()"><div class="hint">'+(c.kg?'الكمية المباعة تقريباً: <b>'+(Math.round(c.kg*100)/100)+' كغ</b> (بسعر الكيلو '+fm(n(o.pr[0]))+')':(n(b.p.pr)?'':'أدخل سعر الكيلو في الإعدادات ليُحسب الوزن تلقائياً'))+'</div>'+(n(o.a)>0?'<div class="hint pos">المحفوظ حالياً: <b>'+fm(n(o.a))+'</b></div>':'')+'<button class="btn" onclick="saveSales()">'+(n(o.a)>0?'تعديل المبلغ':'حفظ المبيعات')+'</button><div class="hint">اكتب مجموع مبيعات اليوم. كتابة مبلغ جديد تستبدل المبلغ القديم.</div></div>';
- h+='<div class="card"><h2>مصاريف أخرى اليوم</h2>';
- (o.x||[]).forEach(function(e,i){h+='<div class="line"><span>'+esc(e.t||'مصروف')+' — <b>'+fm(n(e.a))+'</b></span><button class="sm" onclick="delX('+i+')">حذف</button></div>'});
- h+='<div class="row"><input id="xt" placeholder="البيان (مثل: كهرباء)"><input id="xa" type="number" inputmode="decimal" placeholder="المبلغ"></div><button class="btn" onclick="addX()">+ إضافة مصروف</button></div>';
- var net=c.gp-c.x-fd;
- h+='<div class="card"><h2>ملخص اليوم</h2><div class="line"><span>إجمالي المبيعات</span><b>'+fm(c.rev)+'</b></div><div class="line"><span>− تكلفة الإنتاج</span><b>'+fm(c.cost)+'</b></div><div class="line"><span>= الربح الإجمالي</span><b class="'+cl(c.gp)+'">'+fm(c.gp)+'</b></div><div class="line"><span>− مصاريف أخرى</span><b>'+fm(c.x)+'</b></div><div class="line"><span>− حصة اليوم من المصاريف الثابتة</span><b>'+fm(fd)+'</b></div><div class="line tot"><span>= الربح الصافي لليوم</span><b class="'+cl(net)+'">'+fm(net)+'</b></div><div class="hint">الحصة اليومية = مجموع المصاريف الثابتة للشهر ÷ عدد أيام العمل في الشهر ('+wdc(b,date.slice(0,7))+' يوم).</div></div>';
+ var net=c.gp-fd;
+ h+='<div class="card"><h2>ملخص اليوم</h2><div class="line"><span>إجمالي المبيعات</span><b>'+fm(c.rev)+'</b></div><div class="line"><span>− تكلفة الإنتاج</span><b>'+fm(c.cost)+'</b></div><div class="line"><span>= الربح الإجمالي</span><b class="'+cl(c.gp)+'">'+fm(c.gp)+'</b></div><div class="line"><span>− حصة اليوم من الإيجار والعمال</span><b>'+fm(fd)+'</b></div><div class="line tot"><span>= الربح الصافي لليوم</span><b class="'+cl(net)+'">'+fm(net)+'</b></div><div class="hint">الحصة اليومية = مجموع المصاريف الثابتة للشهر ÷ عدد أيام العمل في الشهر ('+wdc(b,date.slice(0,7))+' يوم).</div></div>';
  return h}
 function setA(v){var b=cb(),o=day(date);o.a=n(v);o.pr=[n(b.p.pr)];o.co=[n(b.p.co)];saveDay(sel,date);render()}
-function addX(){var t=document.getElementById('xt').value,a=n(document.getElementById('xa').value);if(!a)return;day(date).x.push({t:t,a:a});saveDay(sel,date);ok('✅ تمت إضافة المصروف إلى '+cb().n);render()}
-function delX(i){day(date).x.splice(i,1);saveDay(sel,date);ok('تم حذف المصروف من '+cb().n);render()}
+function monthX(b,ym){var L=[];Object.keys(b.d).sort().forEach(function(k){if(k.slice(0,7)!==ym)return;(b.d[k].x||[]).forEach(function(e,i){L.push({k:k,i:i,t:e.t||'مصروف',a:n(e.a)})})});return L}
+function xTable(L,del){var sum=0,h='';L.forEach(function(e){sum+=e.a;h+='<div class="line"><span>'+dn(e.k)+' '+e.k.slice(8)+'/'+e.k.slice(5,7)+'<br>'+esc(e.t)+'</span><span><b>'+fm(e.a)+'</b>'+(del?' <button class="sm noprint" onclick="delX(this,\''+e.k+'\','+e.i+')">حذف</button>':'')+'</span></div>'});
+ return L.length?h+'<div class="line tot"><span>المجموع</span><b>'+fm(sum)+'</b></div>':'<div class="hint">لا توجد مصاريف مسجلة لهذا الشهر.</div>'}
+function vExp(){var b=cb(),dt=today().slice(0,7)===month?today():month+'-01';
+ return '<div class="card"><label>الشهر</label><input type="month" value="'+month+'" onchange="month=this.value||today().slice(0,7);render()"></div>'
+ +'<div class="card"><h2>إضافة مصروف — '+esc(b.n)+'</h2><label>التاريخ (<span id="xn">'+dn(dt)+'</span>)</label><input id="xd" type="date" value="'+dt+'" onchange="if(this.value)document.getElementById(\'xn\').textContent=dn(this.value)"><label>البيان</label><input id="xt" placeholder="مثل: كهرباء"><label>المبلغ</label><input id="xa" type="number" inputmode="decimal" min="0" placeholder="0"><button class="btn" onclick="addX()">+ إضافة مصروف</button></div>'
+ +'<div class="card"><h2>مصاريف الشهر</h2>'+xTable(monthX(b,month),true)+'</div>'}
+function addX(){var d=document.getElementById('xd').value,t=document.getElementById('xt').value.trim(),a=n(document.getElementById('xa').value);if(!d){toast('اختر التاريخ');return}if(!(a>0)){toast('اكتب المبلغ');return}var o=day(d);(o.x||(o.x=[])).push({t:t,a:a});saveDay(sel,d);month=d.slice(0,7);ok('✅ تمت إضافة المصروف إلى '+cb().n);render()}
+function delX(btn,d,i){if(btn.dataset.c!=='1'){btn.dataset.c='1';btn.textContent='تأكيد؟';return}day(d).x.splice(i,1);saveDay(sel,d);ok('تم حذف المصروف من '+cb().n);render()}
 
 function vRep(){
  var h='<div class="card noprint"><label>الشهر</label><input type="month" value="'+month+'" onchange="month=this.value||today().slice(0,7);render()"></div>';
  if(sel==='all'){var m=S.br.map(function(b){return mon(b,month)});
-  var R=[['المبيعات','rev'],['− تكلفة الإنتاج','cost'],['الربح الإجمالي','gp'],['− المصاريف الثابتة','fx'],['− مصاريف أخرى','x'],['الربح الصافي التقديري','net']];
+  var R=[['المبيعات','rev'],['− تكلفة الإنتاج','cost'],['الربح الإجمالي','gp'],['− المصاريف الثابتة','fx'],['− المصاريف الشهرية','x'],['الربح الصافي التقديري','net']];
   h+='<div class="card tbl"><h2>مقارنة الفروع</h2><table><tr><th></th>'+S.br.map(function(b){return'<th>'+esc(b.n)+'</th>'}).join('')+'<th>المجموع</th></tr>';
   R.forEach(function(r){var k=r[1],s=0;h+='<tr><td>'+r[0]+'</td>';m.forEach(function(t){s+=t[k];h+='<td'+(k==='net'||k==='gp'?' class="'+cl(t[k])+'"':'')+'>'+fm(t[k])+'</td>'});h+='<td'+(k==='net'||k==='gp'?' class="'+cl(s)+'"':'')+'><b>'+fm(s)+'</b></td></tr>'});
   h+='</table></div>'}
  else{var b=cb(),t=mon(b,month);
-  h+='<div class="card"><h2>'+esc(b.n)+' — الأرباح التقديرية</h2><div class="line"><span>إجمالي المبيعات</span><b>'+fm(t.rev)+'</b></div><div class="line"><span>الكمية المباعة (كغ)</span><b>'+(Math.round(t.kg*100)/100)+'</b></div><div class="line"><span>− تكلفة الإنتاج</span><b>'+fm(t.cost)+'</b></div><div class="line tot"><span>= الربح الإجمالي</span><b class="'+cl(t.gp)+'">'+fm(t.gp)+'</b></div><div class="line"><span>− إيجار المحل</span><b>'+fm(n(b.f.rent))+'</b></div><div class="line"><span>− العمال</span><b>'+fm(n(b.f.work))+'</b></div><div class="line"><span>− مصاريف أخرى (من اليوميات)</span><b>'+fm(t.x)+'</b></div><div class="line tot"><span>= الربح الصافي التقديري</span><b class="'+cl(t.net)+'">'+fm(t.net)+'</b></div><div class="hint">أيام العمل في هذا الشهر: '+wdc(b,month)+' يوم.</div></div>';
-  h+='<div class="card tbl"><h2>تفصيل الأيام</h2>'+(t.rows?'<table><tr><th>اليوم</th><th>المبيعات</th><th>الربح الإجمالي</th><th>الصافي</th></tr>'+t.rows+'</table>':'<div class="hint">لا توجد مبيعات مسجلة لهذا الشهر.</div>')+'</div><div class="hint">الصافي اليومي = الربح الإجمالي − مصاريف اليوم − حصة اليوم من المصاريف الثابتة.</div>'}
+  h+='<div class="card"><h2>'+esc(b.n)+' — الأرباح التقديرية</h2><div class="line"><span>إجمالي المبيعات</span><b>'+fm(t.rev)+'</b></div><div class="line"><span>الكمية المباعة (كغ)</span><b>'+(Math.round(t.kg*100)/100)+'</b></div><div class="line"><span>− تكلفة الإنتاج</span><b>'+fm(t.cost)+'</b></div><div class="line tot"><span>= الربح الإجمالي</span><b class="'+cl(t.gp)+'">'+fm(t.gp)+'</b></div><div class="line"><span>− إيجار المحل</span><b>'+fm(n(b.f.rent))+'</b></div><div class="line"><span>− العمال</span><b>'+fm(n(b.f.work))+'</b></div><div class="line"><span>− المصاريف الشهرية</span><b>'+fm(t.x)+'</b></div><div class="line tot"><span>= الربح الصافي التقديري</span><b class="'+cl(t.net)+'">'+fm(t.net)+'</b></div><div class="hint">أيام العمل في هذا الشهر: '+wdc(b,month)+' يوم.</div></div>';
+  h+='<div class="card"><h2>تفاصيل المصاريف الشهرية</h2>'+xTable(monthX(b,month),false)+'</div>';
+  h+='<div class="card tbl"><h2>تفصيل الأيام</h2>'+(t.rows?'<table><tr><th>اليوم</th><th>المبيعات</th><th>الربح الإجمالي</th><th>الصافي</th></tr>'+t.rows+'</table>':'<div class="hint">لا توجد مبيعات مسجلة لهذا الشهر.</div>')+'</div><div class="hint">الصافي اليومي = الربح الإجمالي − حصة اليوم من الإيجار والعمال. المصاريف الشهرية تُخصم من صافي الشهر.</div>'}
  return h+'<button class="btn noprint" onclick="exportRep()">💾 حفظ التقرير (للطباعة PDF)</button><div class="hint noprint" id="em">يُحفظ ملف يُفتح في متصفح الجوال، ومنه تختار طباعة ثم حفظ كـ PDF.</div>'}
 
 function tg(d){var b=cb(),i=b.wd.indexOf(d);if(i>-1)b.wd.splice(i,1);else b.wd.push(d);save();render()}
