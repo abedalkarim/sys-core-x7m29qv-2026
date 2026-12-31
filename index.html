@@ -443,7 +443,6 @@ function vRep(){
   h+='</table></div>'}
  else{var b=cb(),t=mon(b,month);
   h+='<div class="card"><h2>'+esc(b.n)+' — الأرباح التقديرية</h2><div class="line"><span>إجمالي المبيعات</span><b>'+fm(t.rev)+'</b></div><div class="line"><span>الكمية المباعة (كغ)</span><b>'+(Math.round(t.kg*100)/100)+'</b></div><div class="line"><span>− تكلفة الإنتاج</span><b>'+fm(t.cost)+'</b></div><div class="line tot"><span>= الربح الإجمالي</span><b class="'+cl(t.gp)+'">'+fm(t.gp)+'</b></div><div class="line"><span>− إيجار المحل</span><b>'+fm(n(b.f.rent))+'</b></div><div class="line"><span>− العمال</span><b>'+fm(n(b.f.work))+'</b></div><div class="line"><span>− المصاريف الشهرية</span><b>'+fm(t.x)+'</b></div><div class="line tot"><span>= الربح الصافي التقديري</span><b class="'+cl(t.net)+'">'+fm(t.net)+'</b></div><div class="hint">أيام العمل في هذا الشهر: '+wdc(b,month)+' يوم.</div></div>';
-  h+='<div class="card"><h2>تفاصيل المصاريف الشهرية</h2>'+xTable(monthX(b,month),false)+'</div>';
   h+='<div class="card tbl"><h2>تفصيل الأيام</h2>'+(t.rows?'<table><tr><th>اليوم</th><th>المبيعات</th><th>الربح الإجمالي</th><th>الصافي</th></tr>'+t.rows+'</table>':'<div class="hint">لا توجد مبيعات مسجلة لهذا الشهر.</div>')+'</div><div class="hint">الصافي اليومي = الربح الإجمالي − حصة اليوم من الإيجار والعمال. المصاريف الشهرية تُخصم من صافي الشهر.</div>'}
  return h+'<button class="btn noprint" onclick="exportRep()">💾 حفظ التقرير (للطباعة PDF)</button><div class="hint noprint" id="em">يُحفظ ملف يُفتح في متصفح الجوال، ومنه تختار طباعة ثم حفظ كـ PDF.</div>'}
 

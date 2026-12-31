@@ -1,4 +1,4 @@
-var C='sweets-v16';
+var C='sweets-v17';
 var CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 var CDN=['https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'];
 self.addEventListener('install',function(e){
@@ -24,5 +24,3 @@ self.addEventListener('fetch',function(e){
  if(u.origin===self.location.origin){e.respondWith(netFirst(r));return}
  if(CDN.indexOf(r.url)>-1){e.respondWith(caches.match(r.url).then(function(h){return h||fetch(r)}))}
 });
-
-
